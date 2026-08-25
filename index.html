@@ -1,0 +1,283 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>AIR DRAWING // NEXT-GEN AR</title>
+    
+    <script src="https://cdn.jsdelivr.net/npm/@mediapipe/camera_utils/camera_utils.js" crossorigin="anonymous"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@mediapipe/hands/hands.js" crossorigin="anonymous"></script>
+    
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Orbitron:wght@400;700;900&family=Rajdhani:wght@500;700&display=swap');
+
+        body, html {
+            margin: 0; padding: 0; width: 100%; height: 100%;
+            background: #030308; overflow: hidden; font-family: 'Rajdhani', sans-serif;
+        }
+
+        /* --- MENU UTAMA ULTRA KEREN --- */
+        #menu-overlay {
+            position: fixed; top: 0; left: 0; width: 100vw; height: 100vh;
+            background: radial-gradient(circle at center, #101026 0%, #030308 100%);
+            display: flex; justify-content: center; align-items: center;
+            z-index: 100; transition: opacity 0.5s ease, transform 0.5s ease;
+        }
+
+        .menu-card {
+            background: rgba(15, 15, 30, 0.75);
+            backdrop-filter: blur(25px);
+            -webkit-backdrop-filter: blur(25px);
+            border: 1px solid rgba(0, 255, 204, 0.4);
+            box-shadow: 0 0 50px rgba(0, 255, 204, 0.25), inset 0 0 20px rgba(0, 255, 204, 0.1);
+            padding: 40px 30px; border-radius: 20px; width: 85%; max-width: 420px;
+            text-align: center; position: relative; overflow: hidden;
+        }
+
+        .menu-card::before {
+            content: ''; position: absolute; top: 0; left: -100%; width: 100%; height: 2px;
+            background: linear-gradient(90deg, transparent, #00ffcc);
+            animation: scanline 3s linear infinite;
+        }
+
+        @keyframes scanline {
+            0% { left: -100%; }
+            100% { left: 100%; }
+        }
+
+        .menu-title {
+            font-family: 'Orbitron', sans-serif; font-size: 1.8rem; font-weight: 900;
+            color: #fff; text-transform: uppercase; letter-spacing: 3px; margin: 0 0 10px 0;
+            text-shadow: 0 0 15px rgba(0, 255, 204, 0.8);
+        }
+
+        .menu-subtitle {
+            font-size: 0.95rem; color: #8fa1b3; margin-bottom: 30px; line-height: 1.6;
+        }
+
+        .menu-subtitle span {
+            color: #00ffcc; font-weight: bold;
+        }
+
+        .btn-launch {
+            font-family: 'Orbitron', sans-serif; background: linear-gradient(135deg, #00ffcc, #0088ff);
+            color: #030308; border: none; padding: 16px 30px; font-size: 1rem; font-weight: 900;
+            border-radius: 12px; cursor: pointer; width: 100%; text-transform: uppercase;
+            letter-spacing: 2px; box-shadow: 0 0 25px rgba(0, 255, 204, 0.5);
+            transition: all 0.3s ease;
+        }
+
+        .btn-launch:hover {
+            transform: translateY(-3px);
+            box-shadow: 0 0 35px rgba(0, 255, 204, 0.8);
+        }
+
+        /* --- AREA APLIKASI UTAMA --- */
+        #app-container {
+            position: relative; width: 100vw; height: 100vh; display: none;
+        }
+
+        video { display: none; }
+
+        canvas {
+            width: 100vw; height: 100vw; object-fit: cover;
+            height: 100vh; transform: scaleX(-1); position: absolute; top: 0; left: 0;
+        }
+
+        /* Panel UI Kontrol Melayang */
+        #ui-panel {
+            position: absolute; bottom: 30px; left: 50%; transform: translateX(-50%);
+            display: flex; gap: 15px; z-index: 20; pointer-events: auto;
+            background: rgba(10, 10, 20, 0.6); backdrop-filter: blur(15px);
+            padding: 10px 20px; border-radius: 40px; border: 1px solid rgba(255, 255, 255, 0.15);
+            box-shadow: 0 10px 30px rgba(0,0,0,0.5);
+        }
+
+        .ctrl-btn {
+            background: rgba(255, 255, 255, 0.08); border: 1px solid #00ffcc;
+            color: #00ffcc; padding: 10px 22px; border-radius: 30px;
+            font-family: 'Orbitron', sans-serif; font-size: 0.8rem; font-weight: 700;
+            cursor: pointer; box-shadow: 0 0 10px rgba(0, 255, 204, 0.2);
+            transition: 0.2s;
+        }
+
+        .ctrl-btn.active {
+            background: #00ffcc; color: #030308; box-shadow: 0 0 15px #00ffcc;
+        }
+
+        #btn-clear {
+            border-color: #ff0055; color: #ff0055; box-shadow: 0 0 10px rgba(255, 0, 85, 0.2);
+        }
+        #btn-clear:active { background: #ff0055; color: #fff; }
+
+        #status-hud {
+            position: absolute; top: 20px; left: 50%; transform: translateX(-50%);
+            color: #00ffcc; background: rgba(5, 5, 15, 0.7); backdrop-filter: blur(10px);
+            border: 1px solid rgba(0, 255, 204, 0.4); padding: 6px 20px; border-radius: 8px;
+            font-family: 'Orbitron', sans-serif; font-size: 0.7rem; letter-spacing: 2px;
+            pointer-events: none; z-index: 20; text-transform: uppercase;
+        }
+    </style>
+</head>
+<body>
+
+    <!-- MENU UTAMA CANGGIH -->
+    <div id="menu-overlay">
+        <div class="menu-card">
+            <h1 class="menu-title">Air Drawing</h1>
+            <p class="menu-subtitle">Sistem AR Interaktif Berbasis AI.<br>Gunakan <span>Jari Telunjuk</span> Anda untuk melukis di udara secara real-time.</p>
+            <button class="btn-launch" id="btn-start">INISIASI KAMERA</button>
+        </div>
+    </div>
+
+    <!-- AREA KAMERA & KANVAS -->
+    <div id="app-container">
+        <video id="videoElement" autoplay playsinline></video>
+        <canvas id="outputCanvas"></canvas>
+        <div id="status-hud">SYS.TRACKING // READY</div>
+
+        <div id="ui-panel">
+            <button id="btn-mode" class="ctrl-btn active">DRAW ✏️</button>
+            <button id="btn-clear" class="ctrl-btn">CLEAR 🗑️</button>
+        </div>
+    </div>
+
+    <script>
+        const menuOverlay = document.getElementById('menu-overlay');
+        const appContainer = document.getElementById('app-container');
+        const btnStart = document.getElementById('btn-start');
+        
+        const videoElement = document.getElementById('videoElement');
+        const canvasElement = document.getElementById('outputCanvas');
+        const canvasCtx = canvasElement.getContext('2d');
+        const statusHud = document.getElementById('status-hud');
+        
+        const btnMode = document.getElementById('btn-mode');
+        const btnClear = document.getElementById('btn-clear');
+
+        let isEraserMode = false;
+        let lastX = null;
+        let lastY = null;
+        let cameraActive = false;
+
+        const drawingCanvas = document.createElement('canvas');
+        const drawingCtx = drawingCanvas.getContext('2d');
+
+        // Tombol Mulai Dari Menu Utama
+        btnStart.addEventListener('click', () => {
+            menuOverlay.style.opacity = '0';
+            menuOverlay.style.transform = 'scale(1.05)';
+            setTimeout(() => {
+                menuOverlay.style.display = 'none';
+                appContainer.style.display = 'block';
+            }, 500);
+
+            if (!cameraActive) {
+                camera.start();
+                cameraActive = true;
+            }
+        });
+
+        // Kontrol Ganti Mode
+        btnMode.addEventListener('click', () => {
+            isEraserMode = !isEraserMode;
+            if (isEraserMode) {
+                btnMode.innerText = "ERASER 🧹";
+                btnMode.style.borderColor = "#ff0055";
+                btnMode.style.color = "#ff0055";
+                btnMode.classList.remove('active');
+            } else {
+                btnMode.innerText = "DRAW ✏️";
+                btnMode.style.borderColor = "#00ffcc";
+                btnMode.style.color = "#00ffcc";
+                btnMode.classList.add('active');
+            }
+        });
+
+        // Tombol Bersihkan Layar
+        btnClear.addEventListener('click', () => {
+            drawingCtx.clearRect(0, 0, drawingCanvas.width, drawingCanvas.height);
+        });
+
+        const hands = new Hands({locateFile: (file) => {
+            return `https://cdn.jsdelivr.net/npm/@mediapipe/hands/${file}`;
+        }});
+
+        hands.setOptions({
+            maxNumHands: 1, 
+            modelComplexity: 0, 
+            minDetectionConfidence: 0.6, 
+            minTrackingConfidence: 0.6
+        });
+
+        hands.onResults((results) => {
+            if (canvasElement.width !== videoElement.videoWidth || canvasElement.height !== videoElement.videoHeight) {
+                canvasElement.width = videoElement.videoWidth || 640;
+                canvasElement.height = videoElement.videoHeight || 480;
+                drawingCanvas.width = canvasElement.width;
+                drawingCanvas.height = canvasElement.height;
+            }
+
+            canvasCtx.save();
+            canvasCtx.clearRect(0, 0, canvasElement.width, canvasElement.height);
+            canvasCtx.drawImage(results.image, 0, 0, canvasElement.width, canvasElement.endHeight || canvasElement.height);
+            canvasCtx.restore();
+
+            canvasCtx.drawImage(drawingCanvas, 0, 0);
+
+            if (results.multiHandLandmarks && results.multiHandLandmarks.length > 0) {
+                statusHud.innerText = isEraserMode ? "STATUS: ERASING..." : "STATUS: DRAWING ACTIVE";
+                statusHud.style.color = isEraserMode ? "#ff0055" : "#00ffcc";
+
+                const landmarks = results.multiHandLandmarks[0];
+                let x = (1 - landmarks[8].x) * canvasElement.width;
+                let y = landmarks[8].y * canvasElement.height;
+
+                let isIndexUp = landmarks[8].y < landmarks[6].y;
+                let isOtherClosed = landmarks[12].y > landmarks[10].y && landmarks[16].y > landmarks[14].y;
+
+                if (isIndexUp && isOtherClosed) {
+                    if (lastX !== null && lastY !== null) {
+                        drawingCtx.save();
+                        if (isEraserMode) {
+                            drawingCtx.globalCompositeOperation = 'destination-out';
+                            drawingCtx.lineWidth = 45;
+                        } else {
+                            drawingCtx.globalCompositeOperation = 'source-over';
+                            drawingCtx.strokeStyle = '#00ffcc';
+                            drawingCtx.lineWidth = 6;
+                            drawingCtx.shadowColor = '#00ffcc';
+                            drawingCtx.shadowBlur = 18;
+                        }
+
+                        drawingCtx.lineCap = 'round';
+                        drawingCtx.lineJoin = 'round';
+                        drawingCtx.beginPath();
+                        drawingCtx.moveTo(lastX, lastY);
+                        drawingCtx.lineTo(x, y);
+                        drawingCtx.stroke();
+                        drawingCtx.restore();
+                    }
+                    lastX = x;
+                    lastY = y;
+                } else {
+                    lastX = null;
+                    lastY = null;
+                }
+            } else {
+                statusHud.innerText = "STATUS: SEARCHING HAND...";
+                statusHud.style.color = "#ffaa00";
+                lastX = null;
+                lastY = null;
+            }
+        });
+
+        const camera = new Camera(videoElement, {
+            onFrame: async () => { await hands.send({image: videoElement}); },
+            width: 640,
+            height: 480
+        });
+    </script>
+</body>
+  </html>
+  
